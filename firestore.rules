@@ -1,0 +1,375 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net (strictly blocks any Quran Arabic or translation collections even for Admin)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Strict hardcoded admin UID per owner specification
+    function isAdmin() {
+      return isSignedIn() && request.auth.uid == 'iu8vRvbhohQzCyTe5026cfLy3no2';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalHttpsUrl(url, maxLen) {
+      return url is string && url.size() <= maxLen && (url == '' || url.matches('^https://.*'));
+    }
+
+    function isHexColor(hex) {
+      return hex is string && hex.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.ayahNumber is int && data.ayahNumber >= 1 && data.ayahNumber <= 286 &&
+        data.surahNameBn is string && data.surahNameBn.size() <= 120 &&
+        data.surahNameAr is string && data.surahNameAr.size() <= 120 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReadingState(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.ayahNumber is int && data.ayahNumber >= 1 && data.ayahNumber <= 286 &&
+        data.surahNameBn is string && data.surahNameBn.size() <= 120 &&
+        data.surahNameAr is string && data.surahNameAr.size() <= 120 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotice(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQariSource(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.audioPattern is string && data.audioPattern.size() >= 8 && data.audioPattern.size() <= 300 &&
+        data.audioPattern.matches('^https://.*') &&
+        data.sourceType is string && data.sourceType in ['URL_PATTERN', 'EDITION_API'] &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBranding(data) {
+      return data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        isOptionalHttpsUrl(data.logoUrl, 400) &&
+        data.themePreset is string &&
+        data.themePreset in ['EMERALD_GOLD', 'TEAL_GOLD', 'ROYAL_BLUE_GOLD', 'OLIVE_BRONZE', 'BURGUNDY_GOLD', 'CUSTOM'] &&
+        isHexColor(data.primaryColorHex) &&
+        isHexColor(data.accentColorHex) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHomeCard(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.subtitle is string && data.subtitle.size() <= 160 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        isOptionalHttpsUrl(data.iconUrl, 400) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999 &&
+        data.enabled is bool &&
+        data.cardType is string && data.cardType in ['BUILTIN', 'TEXT_PAGE', 'WEB_LINK'] &&
+        data.actionTarget is string && data.actionTarget.size() <= 400 &&
+        (data.cardType != 'WEB_LINK' || (data.actionTarget.size() >= 8 && data.actionTarget.matches('^https://.*'))) &&
+        data.pageContent is string && data.pageContent.size() <= 8000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppDua(data) {
+      return data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.arabic is string && data.arabic.size() <= 2000 &&
+        data.transliteration is string && data.transliteration.size() <= 1500 &&
+        data.translationBn is string && data.translationBn.size() <= 2000 &&
+        data.reference is string && data.reference.size() <= 300 &&
+        data.active is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppQuiz(data) {
+      return data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 400 &&
+        data.options is list && data.options.size() >= 2 && data.options.size() <= 6 &&
+        data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex < data.options.size() &&
+        data.explanation is string && data.explanation.size() <= 1000 &&
+        data.reference is string && data.reference.size() <= 300 &&
+        data.active is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isOptionalEmail(email) {
+      return email is string && email.size() <= 120 && (email == '' || email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'));
+    }
+
+    function isValidReleaseInfo(data) {
+      return isOptionalHttpsUrl(data.shareUrl, 400) &&
+        data.shareMessage is string && data.shareMessage.size() <= 300 &&
+        data.updateEnabled is bool &&
+        data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 1000000 &&
+        data.latestVersionName is string && data.latestVersionName.size() <= 40 &&
+        data.updateMessage is string && data.updateMessage.size() <= 600 &&
+        isOptionalHttpsUrl(data.downloadUrl, 400) &&
+        (!data.updateEnabled || (data.downloadUrl.size() >= 8 && data.downloadUrl.matches('^https://.*'))) &&
+        isOptionalEmail(data.contactEmail) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFeedback(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.category is string && data.category in ['BUG', 'SUGGESTION', 'OTHER'] &&
+        data.subject is string && data.subject.size() <= 80 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 800 &&
+        data.appVersionCode is int && data.appVersionCode >= 1 && data.appVersionCode <= 1000000 &&
+        data.appVersionName is string && data.appVersionName.size() >= 1 && data.appVersionName.size() <= 40 &&
+        data.createdAt == request.time;
+    }
+
+    // Strictly owner-only: even Admin cannot read or write another user's bookmarks
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isOwner(userId) && isValidId(bookmarkId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(bookmarkId) &&
+        incoming().keys().hasAll(['userId', 'surahNumber', 'ayahNumber', 'surahNameBn', 'surahNameAr', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'surahNumber', 'ayahNumber', 'surahNameBn', 'surahNameAr', 'note', 'createdAt', 'updatedAt']) &&
+        isValidBookmark(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(bookmarkId) &&
+        isValidBookmark(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().surahNumber == existing().surahNumber &&
+        incoming().ayahNumber == existing().ayahNumber &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['surahNameBn', 'surahNameAr', 'note', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(bookmarkId);
+    }
+
+    // Strictly owner-only: even Admin cannot read or write another user's reading state
+    match /users/{userId}/reading_state/{stateId} {
+      allow get: if isOwner(userId) && isValidId(stateId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(stateId) &&
+        incoming().keys().hasAll(['userId', 'surahNumber', 'ayahNumber', 'surahNameBn', 'surahNameAr', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'surahNumber', 'ayahNumber', 'surahNameBn', 'surahNameAr', 'createdAt', 'updatedAt']) &&
+        isValidReadingState(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(stateId) &&
+        isValidReadingState(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['surahNumber', 'ayahNumber', 'surahNameBn', 'surahNameAr', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(stateId);
+    }
+
+    // Public read-only notices; write strictly restricted to admin UID
+    match /app_notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(noticeId) &&
+        incoming().keys().hasAll(['title', 'message', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'message', 'active', 'createdAt', 'updatedAt']) &&
+        isValidNotice(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(noticeId) &&
+        isValidNotice(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    // Public read-only Qari audio sources; write strictly restricted to admin UID
+    match /qari_sources/{qariId} {
+      allow get: if isValidId(qariId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(qariId) &&
+        incoming().keys().hasAll(['name', 'audioPattern', 'sourceType', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'audioPattern', 'sourceType', 'active', 'createdAt', 'updatedAt']) &&
+        isValidQariSource(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(qariId) &&
+        isValidQariSource(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'audioPattern', 'sourceType', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(qariId);
+    }
+
+    // Public read-only app singletons (branding & release_info); write strictly restricted to admin UID
+    match /app_config/{configId} {
+      allow get: if configId in ['branding', 'release_info'];
+      allow list: if false;
+
+      allow create: if isAdmin() && (
+        (configId == 'branding' &&
+          incoming().keys().hasAll(['appName', 'logoUrl', 'themePreset', 'primaryColorHex', 'accentColorHex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['appName', 'logoUrl', 'themePreset', 'primaryColorHex', 'accentColorHex', 'createdAt', 'updatedAt']) &&
+          isValidBranding(incoming())) ||
+        (configId == 'release_info' &&
+          incoming().keys().hasAll(['shareUrl', 'shareMessage', 'updateEnabled', 'latestVersionCode', 'latestVersionName', 'updateMessage', 'downloadUrl', 'contactEmail', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['shareUrl', 'shareMessage', 'updateEnabled', 'latestVersionCode', 'latestVersionName', 'updateMessage', 'downloadUrl', 'contactEmail', 'createdAt', 'updatedAt']) &&
+          isValidReleaseInfo(incoming()))
+      );
+
+      allow update: if isAdmin() && (
+        (configId == 'branding' &&
+          isValidBranding(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'logoUrl', 'themePreset', 'primaryColorHex', 'accentColorHex', 'updatedAt'])) ||
+        (configId == 'release_info' &&
+          isValidReleaseInfo(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['shareUrl', 'shareMessage', 'updateEnabled', 'latestVersionCode', 'latestVersionName', 'updateMessage', 'downloadUrl', 'contactEmail', 'updatedAt']))
+      );
+
+      allow delete: if false;
+    }
+
+    // Public read-only Home Screen cards; write strictly restricted to admin UID
+    match /home_cards/{cardId} {
+      allow get: if isValidId(cardId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(cardId) &&
+        incoming().keys().hasAll(['title', 'subtitle', 'iconKey', 'iconUrl', 'sortOrder', 'enabled', 'cardType', 'actionTarget', 'pageContent', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'subtitle', 'iconKey', 'iconUrl', 'sortOrder', 'enabled', 'cardType', 'actionTarget', 'pageContent', 'createdAt', 'updatedAt']) &&
+        isValidHomeCard(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(cardId) &&
+        isValidHomeCard(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'iconKey', 'iconUrl', 'sortOrder', 'enabled', 'cardType', 'actionTarget', 'pageContent', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(cardId);
+    }
+
+    // Public read-only Dua & Zikr items; write strictly restricted to admin UID
+    match /app_duas/{duaId} {
+      allow get: if isValidId(duaId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(duaId) &&
+        incoming().keys().hasAll(['category', 'title', 'arabic', 'transliteration', 'translationBn', 'reference', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['category', 'title', 'arabic', 'transliteration', 'translationBn', 'reference', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidAppDua(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(duaId) &&
+        isValidAppDua(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'arabic', 'transliteration', 'translationBn', 'reference', 'active', 'sortOrder', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(duaId);
+    }
+
+    // Public read-only Islamic quiz questions; write strictly restricted to admin UID
+    match /app_quizzes/{quizId} {
+      allow get: if isValidId(quizId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(quizId) &&
+        incoming().keys().hasAll(['category', 'question', 'options', 'correctIndex', 'explanation', 'reference', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['category', 'question', 'options', 'correctIndex', 'explanation', 'reference', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidAppQuiz(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(quizId) &&
+        isValidAppQuiz(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['category', 'question', 'options', 'correctIndex', 'explanation', 'reference', 'active', 'sortOrder', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(quizId);
+    }
+
+    // Per-user cooldown marker enforcing 60-second anti-spam rate limit for feedback
+    match /feedback_rate_limits/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        incoming().keys().hasAll(['lastSubmittedAt']) &&
+        incoming().keys().hasOnly(['lastSubmittedAt']) &&
+        incoming().lastSubmittedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        incoming().keys().hasAll(['lastSubmittedAt']) &&
+        incoming().keys().hasOnly(['lastSubmittedAt']) &&
+        incoming().lastSubmittedAt == request.time &&
+        request.time >= existing().lastSubmittedAt + duration.value(60, 's');
+
+      allow delete: if false;
+    }
+
+    // User feedback: signed-in users can only create (with length limits + 60s server cooldown);
+    // ONLY the designated admin UID can read, list, or delete feedback.
+    match /feedback_messages/{feedbackId} {
+      allow get: if isAdmin() && isValidId(feedbackId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(feedbackId) &&
+        incoming().keys().hasAll(['userId', 'category', 'subject', 'message', 'appVersionCode', 'appVersionName', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'category', 'subject', 'message', 'appVersionCode', 'appVersionName', 'createdAt']) &&
+        isValidFeedback(incoming()) &&
+        getAfter(/databases/$(database)/documents/feedback_rate_limits/$(request.auth.uid)).data.lastSubmittedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+  }
+}

@@ -1,0 +1,63 @@
+<resources>
+    <string name="app_name">Alamin কোরআন</string>
+    <string name="app_full_name">Alamin এর কোরআন শরীফ</string>
+    <string name="splash_subtitle">সবুজ ও সোনালি শান্তিতে পবিত্র কুরআন পাঠ ও তিলাওয়াত</string>
+
+    <string name="nav_surahs">সূরা</string>
+    <string name="nav_tools">টুলস</string>
+    <string name="nav_bookmarks">বুকমার্ক</string>
+    <string name="nav_downloads">ডাউনলোড</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <string name="search_surah_hint">সূরা খুঁজুন (নাম বা নম্বর)</string>
+    <string name="continue_reading">শেষ পড়া থেকে শুরু করুন</string>
+    <string name="ayah_label">আয়াত</string>
+    <string name="surah_label">সূরা</string>
+    <string name="open_reader">পড়ুন</string>
+
+    <string name="verified_data_title">যাচাইকৃত কুরআন ডেটা যুক্ত করুন</string>
+    <string name="verified_data_desc">আপনার নির্দেশনা অনুযায়ী এই অ্যাপে কোনো অনুমানকৃত আরবি আয়াত বা বাংলা অনুবাদ দেওয়া হয়নি। পড়ার জন্য আপনার যাচাইকৃত JSON ফাইল ইম্পোর্ট করুন অথবা API লিংক যুক্ত করুন।</string>
+    <string name="import_json_button">JSON ফাইল ইম্পোর্ট করুন</string>
+    <string name="configure_api_button">API ও অডিও সেটআপ</string>
+    <string name="schema_guide_button">ফাইলের ফরম্যাট দেখুন</string>
+
+    <string name="empty_bookmarks_title">কোনো বুকমার্ক নেই</string>
+    <string name="empty_bookmarks_desc">যেকোনো আয়াতের বুকমার্ক আইকনে ট্যাপ করে এখানে সংরক্ষণ করুন।</string>
+    <string name="empty_downloads_title">কোনো ডাউনলোড করা সূরা নেই</string>
+    <string name="empty_downloads_desc">সূরা পড়ার সময় ডাউনলোড বাটনে ট্যাপ করে অফলাইনে শোনার জন্য সংরক্ষণ করুন।</string>
+
+    <string name="font_size_title">ফন্টের আকার</string>
+    <string name="arabic_font_label">আরবি ফন্ট</string>
+    <string name="bengali_font_label">বাংলা অনুবাদ ফন্ট</string>
+    <string name="theme_title">থিম ও ডার্ক মোড</string>
+    <string name="theme_system">সিস্টেম</string>
+    <string name="theme_light">লাইট</string>
+    <string name="theme_dark">ডার্ক</string>
+
+    <string name="account_title">Google অ্যাকাউন্ট ও সিঙ্ক</string>
+    <string name="guest_mode_label">গেস্ট মোডে পড়ছেন</string>
+    <string name="guest_mode_desc">লগইন ছাড়াও সব পড়া যাবে। বুকমার্ক ও শেষ পড়া আয়াত ক্লাউডে সিঙ্ক করতে Google দিয়ে লগইন করুন।</string>
+    <string name="sign_in_google">Google দিয়ে লগইন করুন</string>
+    <string name="sign_out">লগআউট করুন</string>
+    <string name="synced_with_cloud">Firestore-এ সিঙ্ক হচ্ছে</string>
+
+    <string name="audio_not_configured">অডিও লিংক সেট করা হয়নি</string>
+    <string name="audio_not_configured_desc">তিলাওয়াত শুনতে ও অফলাইনে ডাউনলোড করতে সেটিংস থেকে আপনার যাচাইকৃত অডিও URL প্যাটার্ন দিন।</string>
+    <string name="audio_channel_name">কুরআন তিলাওয়াত</string>
+    <string name="playing_now">তিলাওয়াত চলছে</string>
+    <string name="play">প্লে</string>
+    <string name="pause">পজ</string>
+    <string name="previous_ayah">আগের আয়াত</string>
+    <string name="next_ayah">পরের আয়াত</string>
+    <string name="download_surah">সূরা ডাউনলোড</string>
+    <string name="downloaded_offline">অফলাইনে সংরক্ষিত</string>
+    <string name="delete">মুছুন</string>
+    <string name="cancel">বাতিল</string>
+    <string name="save">সংরক্ষণ</string>
+    <string name="close">বন্ধ করুন</string>
+    <string name="back">পেছনে</string>
+    <string name="bookmark_saved">বুকমার্ক সংরক্ষিত হয়েছে</string>
+    <string name="bookmark_removed">বুকমার্ক সরানো হয়েছে</string>
+    <string name="last_read_saved">শেষ পড়া আয়াত সংরক্ষিত হয়েছে</string>
+    <string name="logo_content_desc">Alamin এর কোরআন শরীফ লোগো</string>
+</resources>

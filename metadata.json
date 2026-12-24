@@ -1,0 +1,6 @@
+{
+  "name": "Alamin কোরআন",
+  "description": "Alamin এর কোরআন শরীফ — সবুজ ও সোনালি থিমে বাংলা অনুবাদ, অডিও তিলাওয়াত, বুকমার্ক ও শেষ পড়া আয়াত সংরক্ষণসহ কুরআন অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "A user's private bookmarked ayah in Alamin Quran Sharif.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "surahNumber": { "type": "integer", "description": "Surah number (1 to 114)." },
+        "ayahNumber": { "type": "integer", "description": "Ayah number within the surah (1 to 286)." },
+        "surahNameBn": { "type": "string", "description": "Surah name." },
+        "surahNameAr": { "type": "string", "description": "Arabic surah name." },
+        "note": { "type": "string", "description": "Optional personal reflection note (max 500 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "surahNumber", "ayahNumber", "surahNameBn", "surahNameAr", "createdAt", "updatedAt"]
+    },
+    "ReadingState": {
+      "title": "ReadingState",
+      "description": "The user's private last-read surah and ayah position.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "surahNumber": { "type": "integer", "description": "Surah number (1 to 114)." },
+        "ayahNumber": { "type": "integer", "description": "Ayah number within the surah (1 to 286)." },
+        "surahNameBn": { "type": "string", "description": "Surah name." },
+        "surahNameAr": { "type": "string", "description": "Arabic surah name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "surahNumber", "ayahNumber", "surahNameBn", "surahNameAr", "createdAt", "updatedAt"]
+    },
+    "AppNotice": {
+      "title": "AppNotice",
+      "description": "Admin-managed public announcement notice (read-only for regular users).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Notice title (1-120 chars)." },
+        "message": { "type": "string", "description": "Notice body text (1-1000 chars)." },
+        "active": { "type": "boolean", "description": "Whether the notice is visible to users." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "message", "active", "createdAt", "updatedAt"]
+    },
+    "QariSource": {
+      "title": "QariSource",
+      "description": "Admin-managed Qari audio link source (read-only for regular users).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Qari display name (1-120 chars)." },
+        "audioPattern": { "type": "string", "description": "HTTPS audio URL pattern or edition API template (1-300 chars)." },
+        "sourceType": { "type": "string", "enum": ["URL_PATTERN", "EDITION_API"], "description": "Audio link format type." },
+        "active": { "type": "boolean", "description": "Whether this Qari is available for selection." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "audioPattern", "sourceType", "active", "createdAt", "updatedAt"]
+    },
+    "AppBranding": {
+      "title": "AppBranding",
+      "description": "Admin-managed singleton branding and theme configuration (read-only for regular users).",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "description": "In-app display name (1-80 chars)." },
+        "logoUrl": { "type": "string", "description": "Optional HTTPS logo image URL (0-400 chars)." },
+        "themePreset": { "type": "string", "enum": ["EMERALD_GOLD", "TEAL_GOLD", "ROYAL_BLUE_GOLD", "OLIVE_BRONZE", "BURGUNDY_GOLD", "CUSTOM"], "description": "Color theme preset." },
+        "primaryColorHex": { "type": "string", "description": "Hex primary color like #0A5C36." },
+        "accentColorHex": { "type": "string", "description": "Hex accent/gold color like #C89B2B." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["appName", "logoUrl", "themePreset", "primaryColorHex", "accentColorHex", "createdAt", "updatedAt"]
+    },
+    "HomeCard": {
+      "title": "HomeCard",
+      "description": "Admin-managed home screen card (built-in route, custom text page, or HTTPS web link).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Card title (1-80 chars)." },
+        "subtitle": { "type": "string", "description": "Optional short subtitle (0-160 chars)." },
+        "iconKey": { "type": "string", "description": "Built-in icon key." },
+        "iconUrl": { "type": "string", "description": "Optional HTTPS icon image URL (0-400 chars)." },
+        "sortOrder": { "type": "integer", "description": "Display order ascending (0-999)." },
+        "enabled": { "type": "boolean", "description": "Whether the card is shown on Home Screen." },
+        "cardType": { "type": "string", "enum": ["BUILTIN", "TEXT_PAGE", "WEB_LINK"], "description": "Card action type." },
+        "actionTarget": { "type": "string", "description": "Built-in target key or HTTPS URL for WEB_LINK (0-400 chars)." },
+        "pageContent": { "type": "string", "description": "Text page body when cardType is TEXT_PAGE (0-8000 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "subtitle", "iconKey", "iconUrl", "sortOrder", "enabled", "cardType", "actionTarget", "pageContent", "createdAt", "updatedAt"]
+    },
+    "AppDua": {
+      "title": "AppDua",
+      "description": "Admin-managed Dua & Zikr item with source reference (read-only for regular users).",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "description": "Category label (1-60 chars)." },
+        "title": { "type": "string", "description": "Dua title (1-120 chars)." },
+        "arabic": { "type": "string", "description": "Arabic text (0-2000 chars)." },
+        "transliteration": { "type": "string", "description": "Pronunciation/transliteration (0-1500 chars)." },
+        "translationBn": { "type": "string", "description": "Bengali translation (0-2000 chars)." },
+        "reference": { "type": "string", "description": "Verified source reference (0-300 chars)." },
+        "active": { "type": "boolean", "description": "Whether visible to users." },
+        "sortOrder": { "type": "integer", "description": "Sort order (0-999)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["category", "title", "arabic", "transliteration", "translationBn", "reference", "active", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AppQuiz": {
+      "title": "AppQuiz",
+      "description": "Admin-managed Islamic quiz question (read-only for regular users).",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "description": "Topic category (1-60 chars)." },
+        "question": { "type": "string", "description": "Quiz question text (1-400 chars)." },
+        "options": { "type": "array", "items": { "type": "string" }, "description": "2 to 6 answer options." },
+        "correctIndex": { "type": "integer", "description": "0-based index of the correct option." },
+        "explanation": { "type": "string", "description": "Explanation shown after answering (0-1000 chars)." },
+        "reference": { "type": "string", "description": "Verified source reference (0-300 chars)." },
+        "active": { "type": "boolean", "description": "Whether visible to users." },
+        "sortOrder": { "type": "integer", "description": "Sort order (0-999)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["category", "question", "options", "correctIndex", "explanation", "reference", "active", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AppReleaseInfo": {
+      "title": "AppReleaseInfo",
+      "description": "Admin-managed singleton share link, update notice, and contact email (public read, admin-only write).",
+      "type": "object",
+      "properties": {
+        "shareUrl": { "type": "string", "description": "Optional HTTPS link for sharing the app (0-400 chars)." },
+        "shareMessage": { "type": "string", "description": "Optional share description text (0-300 chars)." },
+        "updateEnabled": { "type": "boolean", "description": "Whether update notice banner is active." },
+        "latestVersionCode": { "type": "integer", "description": "Latest published Android versionCode (1-1000000)." },
+        "latestVersionName": { "type": "string", "description": "Latest version name label (0-40 chars)." },
+        "updateMessage": { "type": "string", "description": "What's new message shown on older versions (0-600 chars)." },
+        "downloadUrl": { "type": "string", "description": "HTTPS download link when updateEnabled is true (0-400 chars)." },
+        "contactEmail": { "type": "string", "description": "Optional admin contact email for privacy/deletion requests (0-120 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["shareUrl", "shareMessage", "updateEnabled", "latestVersionCode", "latestVersionName", "updateMessage", "downloadUrl", "contactEmail", "createdAt", "updatedAt"]
+    },
+    "FeedbackMessage": {
+      "title": "FeedbackMessage",
+      "description": "User-submitted bug report or suggestion. Create-only by signed-in users (rate-limited); read/delete strictly admin-only.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the submitter." },
+        "category": { "type": "string", "enum": ["BUG", "SUGGESTION", "OTHER"], "description": "Feedback category." },
+        "subject": { "type": "string", "description": "Optional short subject (0-80 chars)." },
+        "message": { "type": "string", "description": "Feedback body (10-800 chars)." },
+        "appVersionCode": { "type": "integer", "description": "App BuildConfig.VERSION_CODE." },
+        "appVersionName": { "type": "string", "description": "App BuildConfig.VERSION_NAME." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Exact server timestamp (request.time)." }
+      },
+      "required": ["userId", "category", "subject", "message", "appVersionCode", "appVersionName", "createdAt"]
+    },
+    "FeedbackRateLimit": {
+      "title": "FeedbackRateLimit",
+      "description": "Per-user cooldown document enforcing 60-second spacing between feedback submissions.",
+      "type": "object",
+      "properties": {
+        "lastSubmittedAt": { "type": "string", "format": "date-time", "description": "Exact server timestamp of last feedback submission." }
+      },
+      "required": ["lastSubmittedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Per-user private bookmarks subcollection (strictly owner-only, inaccessible to admin)."
+    },
+    "/users/{userId}/reading_state/{stateId}": {
+      "schema": { "$ref": "#/entities/ReadingState" },
+      "description": "Per-user private last-read state (strictly owner-only, inaccessible to admin)."
+    },
+    "/app_notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/AppNotice" },
+      "description": "Public read-only notices managed exclusively by the designated admin UID."
+    },
+    "/qari_sources/{qariId}": {
+      "schema": { "$ref": "#/entities/QariSource" },
+      "description": "Public read-only Qari audio sources managed exclusively by the designated admin UID."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppBranding" },
+      "description": "Public read-only singleton branding & theme config (doc ID 'branding') managed exclusively by the designated admin UID."
+    },
+    "/home_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/HomeCard" },
+      "description": "Public read-only home screen cards managed exclusively by the designated admin UID."
+    },
+    "/app_duas/{duaId}": {
+      "schema": { "$ref": "#/entities/AppDua" },
+      "description": "Public read-only Dua & Zikr items managed exclusively by the designated admin UID."
+    },
+    "/app_quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/AppQuiz" },
+      "description": "Public read-only Islamic quiz questions managed exclusively by the designated admin UID."
+    },
+    "/feedback_messages/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackMessage" },
+      "description": "Create-only user feedback with 60s server-side rate limit. Read and delete strictly locked to admin UID."
+    },
+    "/feedback_rate_limits/{userId}": {
+      "schema": { "$ref": "#/entities/FeedbackRateLimit" },
+      "description": "Per-user cooldown marker enforcing 60-second rate limit on feedback submissions."
+    }
+  }
+}
