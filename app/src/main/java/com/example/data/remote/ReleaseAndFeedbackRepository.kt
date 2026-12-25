@@ -4,9 +4,7 @@ import com.example.data.model.AdminConfig
 import com.example.data.model.AppReleaseInfoConfig
 import com.example.data.model.FeedbackCategory
 import com.example.data.model.FeedbackMessageItem
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -21,11 +19,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class ReleaseAndFeedbackRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth?
 ) {
+    private fun requireFirestore(): FirebaseFirestore {
+        return db ?: throw IllegalStateException("Firebase সংযুক্ত নেই (অফলাইন মোড)।")
+    }
+
     private fun requireAdminUid(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         check(AdminConfig.isAdminUid(uid)) {
             "শুধুমাত্র অনুমোদিত অ্যাডমিন এই কাজটি করতে পারবেন।"
         }
@@ -42,8 +44,9 @@ class ReleaseAndFeedbackRepository(
         throw error
     }
 
-    fun observeReleaseInfo(): Flow<AppReleaseInfoConfig?> =
-        db.collection("app_config").document("release_info")
+    fun observeReleaseInfo(): Flow<AppReleaseInfoConfig?> {
+        val firestore = db ?: return flowOf(null)
+        return firestore.collection("app_config").document("release_info")
             .snapshots()
             .map { snapshot ->
                 if (!snapshot.exists()) null
@@ -53,6 +56,7 @@ class ReleaseAndFeedbackRepository(
                 )
             }
             .handleFirestoreErrors("app_config/release_info")
+    }
 
     suspend fun saveReleaseInfo(config: AppReleaseInfoConfig): Result<Unit> {
         val path = "app_config/release_info"
@@ -93,7 +97,7 @@ class ReleaseAndFeedbackRepository(
                 "সঠিক যোগাযোগের ইমেইল দিন অথবা খালি রাখুন।"
             }
 
-            val ref = db.collection("app_config").document("release_info")
+            val ref = requireFirestore().collection("app_config").document("release_info")
             val existing = ref.get().await()
             if (existing.exists()) {
                 ref.update(
@@ -143,7 +147,7 @@ class ReleaseAndFeedbackRepository(
     ): Result<Unit> {
         val path = "feedback_messages"
         return try {
-            val user = auth.currentUser
+            val user = auth?.currentUser
                 ?: throw IllegalStateException("ফিডব্যাক পাঠাতে আগে Google দিয়ে লগইন করুন।")
             val cleanSubject = subject.trim()
             val cleanMessage = message.trim()
@@ -156,10 +160,11 @@ class ReleaseAndFeedbackRepository(
                 "ফিডব্যাক বার্তা কমপক্ষে ১০ এবং সর্বোচ্চ ৮০০ অক্ষরের হতে হবে।"
             }
 
-            val rateLimitRef = db.collection("feedback_rate_limits").document(user.uid)
-            val feedbackRef = db.collection("feedback_messages").document()
+            val firestore = requireFirestore()
+            val rateLimitRef = firestore.collection("feedback_rate_limits").document(user.uid)
+            val feedbackRef = firestore.collection("feedback_messages").document()
 
-            val batch = db.batch()
+            val batch = firestore.batch()
             batch.set(
                 rateLimitRef,
                 mapOf("lastSubmittedAt" to FieldValue.serverTimestamp())
@@ -196,7 +201,8 @@ class ReleaseAndFeedbackRepository(
 
     fun observeFeedbackMessages(isAdmin: Boolean): Flow<List<FeedbackMessageItem>> {
         if (!isAdmin) return flowOf(emptyList())
-        return db.collection("feedback_messages")
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("feedback_messages")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
             .map { snapshot ->
@@ -213,7 +219,7 @@ class ReleaseAndFeedbackRepository(
         return try {
             requireAdminUid()
             require(feedbackId.isNotBlank()) { "অবৈধ ফিডব্যাক আইডি।" }
-            db.collection("feedback_messages").document(feedbackId).delete().await()
+            requireFirestore().collection("feedback_messages").document(feedbackId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

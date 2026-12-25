@@ -1,14 +1,11 @@
 package com.example.data.remote
 
 import android.content.Context
-import com.example.R
 import com.example.data.model.AdminConfig
 import com.example.data.model.AppNotice
 import com.example.data.model.QariSource
 import com.example.data.model.QariSourceType
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -17,29 +14,34 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class AdminRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth?
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        FirebaseRuntime.initializeSafely(context).db,
+        FirebaseRuntime.initializeSafely(context).auth
     )
 
+    private fun requireFirestore(): FirebaseFirestore {
+        return db ?: throw IllegalStateException("Firebase সংযুক্ত নেই (অফলাইন মোড)।")
+    }
+
     private fun requireAdminUid(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         check(AdminConfig.isAdminUid(uid)) {
             "শুধুমাত্র অনুমোদিত অ্যাডমিন এই পরিবর্তন করতে পারবেন।"
         }
         return uid!!
     }
 
-    fun observeNotices(): Flow<List<AppNotice>> =
-        db.collection("app_notices")
+    fun observeNotices(): Flow<List<AppNotice>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("app_notices")
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -58,9 +60,11 @@ class AdminRepository(
                 }
                 throw error
             }
+    }
 
-    fun observeQariSources(): Flow<List<QariSource>> =
-        db.collection("qari_sources")
+    fun observeQariSources(): Flow<List<QariSource>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("qari_sources")
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -79,6 +83,7 @@ class AdminRepository(
                 }
                 throw error
             }
+    }
 
     suspend fun saveNotice(
         noticeId: String?,
@@ -98,8 +103,9 @@ class AdminRepository(
                 "নোটিশের বিবরণ ১ থেকে ১০০০ অক্ষরের মধ্যে হতে হবে।"
             }
 
+            val firestore = requireFirestore()
             if (noticeId.isNullOrBlank()) {
-                val docRef = db.collection("app_notices").document()
+                val docRef = firestore.collection("app_notices").document()
                 docRef.set(
                     mapOf(
                         "title" to cleanTitle,
@@ -110,7 +116,7 @@ class AdminRepository(
                     )
                 ).await()
             } else {
-                db.collection("app_notices").document(noticeId).update(
+                firestore.collection("app_notices").document(noticeId).update(
                     mapOf(
                         "title" to cleanTitle,
                         "message" to cleanMessage,
@@ -133,7 +139,7 @@ class AdminRepository(
         return try {
             requireAdminUid()
             require(noticeId.isNotBlank()) { "নোটিশ আইডি খালি হতে পারবে না।" }
-            db.collection("app_notices").document(noticeId).delete().await()
+            requireFirestore().collection("app_notices").document(noticeId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -162,8 +168,9 @@ class AdminRepository(
                 "সঠিক HTTPS অডিও লিংক দিন (সর্বোচ্চ ৩০০ অক্ষর)।"
             }
 
+            val firestore = requireFirestore()
             if (qariId.isNullOrBlank()) {
-                val docRef = db.collection("qari_sources").document()
+                val docRef = firestore.collection("qari_sources").document()
                 docRef.set(
                     mapOf(
                         "name" to cleanName,
@@ -175,7 +182,7 @@ class AdminRepository(
                     )
                 ).await()
             } else {
-                db.collection("qari_sources").document(qariId).update(
+                firestore.collection("qari_sources").document(qariId).update(
                     mapOf(
                         "name" to cleanName,
                         "audioPattern" to cleanPattern,
@@ -199,7 +206,7 @@ class AdminRepository(
         return try {
             requireAdminUid()
             require(qariId.isNotBlank()) { "ক্বারী আইডি খালি হতে পারবে না।" }
-            db.collection("qari_sources").document(qariId).delete().await()
+            requireFirestore().collection("qari_sources").document(qariId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

@@ -1,14 +1,11 @@
 package com.example.data.remote
 
 import android.content.Context
-import com.example.R
 import com.example.data.model.BookmarkItem
 import com.example.data.model.LastReadPosition
 import com.example.data.model.ReadingStateDoc
 import com.example.data.model.bookmarkDocId
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -19,73 +16,83 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class FirestoreRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth?
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        FirebaseRuntime.initializeSafely(context).db,
+        FirebaseRuntime.initializeSafely(context).auth
     )
 
+    private fun requireFirestore(): FirebaseFirestore {
+        return db ?: throw IllegalStateException("Firebase সংযুক্ত নেই (অফলাইন মোড)।")
+    }
+
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth?.currentUser?.uid
             ?: throw IllegalStateException("Google দিয়ে লগইন করা প্রয়োজন।")
     }
 
-    fun observeBookmarks(userId: String): Flow<List<BookmarkItem>> = flow {
-        val path = "users/$userId/bookmarks"
-        emitAll(
-            db.collection("users").document(userId).collection("bookmarks")
-                .snapshots()
-                .map { snapshot ->
-                    snapshot.toObjects(
-                        BookmarkItem::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.updatedAt?.toDate()?.time ?: it.createdAt?.toDate()?.time ?: 0L }
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == userId) {
-                        handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+    fun observeBookmarks(userId: String): Flow<List<BookmarkItem>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return flow {
+            val path = "users/$userId/bookmarks"
+            emitAll(
+                firestore.collection("users").document(userId).collection("bookmarks")
+                    .snapshots()
+                    .map { snapshot ->
+                        snapshot.toObjects(
+                            BookmarkItem::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        ).sortedByDescending { it.updatedAt?.toDate()?.time ?: it.createdAt?.toDate()?.time ?: 0L }
                     }
-                    throw error
-                }
-        )
+                    .catch { error ->
+                        val firestoreError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (firestoreError == null && error is CancellationException) throw error
+                        val exceptionToLog = firestoreError ?: (error as? Exception)
+                        if (exceptionToLog != null && auth?.currentUser?.uid == userId) {
+                            handleFirestoreError(exceptionToLog, OperationType.LIST, path)
+                        }
+                        throw error
+                    }
+            )
+        }
     }
 
-    fun observeLastRead(userId: String): Flow<ReadingStateDoc?> = flow {
-        val path = "users/$userId/reading_state/last_read"
-        emitAll(
-            db.collection("users").document(userId).collection("reading_state").document("last_read")
-                .snapshots()
-                .map { snapshot ->
-                    if (!snapshot.exists()) null
-                    else snapshot.toObject(
-                        ReadingStateDoc::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == userId) {
-                        handleFirestoreError(exceptionToLog, OperationType.GET, path)
+    fun observeLastRead(userId: String): Flow<ReadingStateDoc?> {
+        val firestore = db ?: return flowOf(null)
+        return flow {
+            val path = "users/$userId/reading_state/last_read"
+            emitAll(
+                firestore.collection("users").document(userId).collection("reading_state").document("last_read")
+                    .snapshots()
+                    .map { snapshot ->
+                        if (!snapshot.exists()) null
+                        else snapshot.toObject(
+                            ReadingStateDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
                     }
-                    throw error
-                }
-        )
+                    .catch { error ->
+                        val firestoreError = generateSequence(error) { it.cause }
+                            .filterIsInstance<FirebaseFirestoreException>()
+                            .firstOrNull()
+                        if (firestoreError == null && error is CancellationException) throw error
+                        val exceptionToLog = firestoreError ?: (error as? Exception)
+                        if (exceptionToLog != null && auth?.currentUser?.uid == userId) {
+                            handleFirestoreError(exceptionToLog, OperationType.GET, path)
+                        }
+                        throw error
+                    }
+            )
+        }
     }
 
     suspend fun upsertBookmark(
@@ -108,7 +115,7 @@ class FirestoreRepository(
             val safeAr = surahNameAr.take(120)
             val safeNote = note?.trim()?.take(500)?.ifEmpty { null }
 
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireFirestore().collection("users").document(uid)
                 .collection("bookmarks").document(docId)
             val snapshot = docRef.get().await()
 
@@ -148,7 +155,7 @@ class FirestoreRepository(
             val uid = requireUserId()
             check(uid == userId) { "লগইন অ্যাকাউন্ট পরিবর্তিত হয়েছে।" }
             require(docId.isNotBlank()) { "বুকমার্ক আইডি খালি হতে পারবে না।" }
-            db.collection("users").document(uid)
+            requireFirestore().collection("users").document(uid)
                 .collection("bookmarks").document(docId)
                 .delete()
                 .await()
@@ -172,7 +179,7 @@ class FirestoreRepository(
             val safeBn = position.surahNameBn.take(120)
             val safeAr = position.surahNameAr.take(120)
 
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireFirestore().collection("users").document(uid)
                 .collection("reading_state").document("last_read")
             val snapshot = docRef.get().await()
             if (snapshot.exists()) {

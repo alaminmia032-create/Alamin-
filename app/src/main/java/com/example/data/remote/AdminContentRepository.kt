@@ -7,9 +7,7 @@ import com.example.data.model.HomeCardItem
 import com.example.data.model.HomeCardType
 import com.example.data.model.QuizQuestionItem
 import com.example.data.model.ThemePreset
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -18,15 +16,20 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class AdminContentRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth?
 ) {
+    private fun requireFirestore(): FirebaseFirestore {
+        return db ?: throw IllegalStateException("Firebase সংযুক্ত নেই (অফলাইন মোড)।")
+    }
+
     private fun requireAdminUid(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         check(AdminConfig.isAdminUid(uid)) {
             "শুধুমাত্র অনুমোদিত অ্যাডমিন এই পরিবর্তন করতে পারবেন।"
         }
@@ -43,8 +46,9 @@ class AdminContentRepository(
         throw error
     }
 
-    fun observeBranding(): Flow<AppBrandingConfig?> =
-        db.collection("app_config").document("branding")
+    fun observeBranding(): Flow<AppBrandingConfig?> {
+        val firestore = db ?: return flowOf(null)
+        return firestore.collection("app_config").document("branding")
             .snapshots()
             .map { snapshot ->
                 if (!snapshot.exists()) null
@@ -54,9 +58,11 @@ class AdminContentRepository(
                 )
             }
             .handleFirestoreErrors("app_config/branding")
+    }
 
-    fun observeHomeCards(): Flow<List<HomeCardItem>> =
-        db.collection("home_cards")
+    fun observeHomeCards(): Flow<List<HomeCardItem>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("home_cards")
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -65,9 +71,11 @@ class AdminContentRepository(
                 ).sortedBy { it.sortOrder }
             }
             .handleFirestoreErrors("home_cards")
+    }
 
-    fun observeCloudDuas(): Flow<List<CloudDuaItem>> =
-        db.collection("app_duas")
+    fun observeCloudDuas(): Flow<List<CloudDuaItem>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("app_duas")
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -76,9 +84,11 @@ class AdminContentRepository(
                 ).sortedBy { it.sortOrder }
             }
             .handleFirestoreErrors("app_duas")
+    }
 
-    fun observeQuizzes(): Flow<List<QuizQuestionItem>> =
-        db.collection("app_quizzes")
+    fun observeQuizzes(): Flow<List<QuizQuestionItem>> {
+        val firestore = db ?: return flowOf(emptyList())
+        return firestore.collection("app_quizzes")
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -87,6 +97,7 @@ class AdminContentRepository(
                 ).sortedBy { it.sortOrder }
             }
             .handleFirestoreErrors("app_quizzes")
+    }
 
     suspend fun saveBranding(config: AppBrandingConfig): Result<Unit> {
         val path = "app_config/branding"
@@ -111,7 +122,7 @@ class AdminContentRepository(
                 "সঠিক অ্যাকসেন্ট হেক্স রং দিন (যেমন #C89B2B)।"
             }
 
-            val ref = db.collection("app_config").document("branding")
+            val ref = requireFirestore().collection("app_config").document("branding")
             val existing = ref.get().await()
             if (existing.exists()) {
                 ref.update(
@@ -178,8 +189,9 @@ class AdminContentRepository(
                 "লেখার পাতা সর্বোচ্চ ৮০০০ অক্ষরের হতে পারবে।"
             }
 
+            val firestore = requireFirestore()
             if (isCreate) {
-                db.collection("home_cards").document().set(
+                firestore.collection("home_cards").document().set(
                     mapOf(
                         "title" to title,
                         "subtitle" to subtitle,
@@ -195,7 +207,7 @@ class AdminContentRepository(
                     )
                 ).await()
             } else {
-                db.collection("home_cards").document(item.id).update(
+                firestore.collection("home_cards").document(item.id).update(
                     mapOf(
                         "title" to title,
                         "subtitle" to subtitle,
@@ -224,7 +236,7 @@ class AdminContentRepository(
         return try {
             requireAdminUid()
             require(cardId.isNotBlank()) { "কার্ড আইডি খালি।" }
-            db.collection("home_cards").document(cardId).delete().await()
+            requireFirestore().collection("home_cards").document(cardId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -238,9 +250,10 @@ class AdminContentRepository(
         return try {
             requireAdminUid()
             if (current.isNotEmpty()) return Result.success(Unit)
-            val batch = db.batch()
+            val firestore = requireFirestore()
+            val batch = firestore.batch()
             HomeCardItem.DEFAULT_HOME_CARDS.forEachIndexed { idx, card ->
-                val ref = db.collection("home_cards").document(card.id)
+                val ref = firestore.collection("home_cards").document(card.id)
                 batch.set(
                     ref,
                     mapOf(
@@ -286,8 +299,9 @@ class AdminContentRepository(
                 "দোয়ার লেখা অনুমোদিত সীমার বেশি।"
             }
 
+            val firestore = requireFirestore()
             if (isCreate) {
-                db.collection("app_duas").document().set(
+                firestore.collection("app_duas").document().set(
                     mapOf(
                         "category" to category,
                         "title" to title,
@@ -302,7 +316,7 @@ class AdminContentRepository(
                     )
                 ).await()
             } else {
-                db.collection("app_duas").document(item.id).update(
+                firestore.collection("app_duas").document(item.id).update(
                     mapOf(
                         "category" to category,
                         "title" to title,
@@ -330,7 +344,7 @@ class AdminContentRepository(
         return try {
             requireAdminUid()
             require(duaId.isNotBlank()) { "দোয়া আইডি খালি।" }
-            db.collection("app_duas").document(duaId).delete().await()
+            requireFirestore().collection("app_duas").document(duaId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -357,8 +371,9 @@ class AdminContentRepository(
             val correctIdx = item.correctIndex.coerceIn(0, opts.lastIndex)
             require(explanation.length <= 1000 && ref.length <= 300) { "ব্যাখ্যা বা উৎস অনুমোদিত সীমার বেশি।" }
 
+            val firestore = requireFirestore()
             if (isCreate) {
-                db.collection("app_quizzes").document().set(
+                firestore.collection("app_quizzes").document().set(
                     mapOf(
                         "category" to category,
                         "question" to question,
@@ -373,7 +388,7 @@ class AdminContentRepository(
                     )
                 ).await()
             } else {
-                db.collection("app_quizzes").document(item.id).update(
+                firestore.collection("app_quizzes").document(item.id).update(
                     mapOf(
                         "category" to category,
                         "question" to question,
@@ -401,7 +416,7 @@ class AdminContentRepository(
         return try {
             requireAdminUid()
             require(quizId.isNotBlank()) { "কুইজ আইডি খালি।" }
-            db.collection("app_quizzes").document(quizId).delete().await()
+            requireFirestore().collection("app_quizzes").document(quizId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

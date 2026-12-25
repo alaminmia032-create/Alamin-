@@ -90,8 +90,11 @@ import com.example.data.model.QuizQuestionItem
 import com.example.data.model.SurahEntity
 import com.example.data.remote.AdminContentRepository
 import com.example.data.remote.AdminRepository
+import com.example.data.remote.FirebaseRuntime
+import com.example.data.remote.FirebaseServices
 import com.example.data.remote.FirestoreRepository
 import com.example.data.remote.ReleaseAndFeedbackRepository
+import com.example.debug.DebugCrashHandler
 import com.example.ui.components.ApiAudioSetupDialog
 import com.example.ui.components.AudioNotConfiguredDialog
 import com.example.ui.components.MiniAudioPlayerBar
@@ -103,6 +106,7 @@ import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AsmaulHusnaScreen
 import com.example.ui.screens.BookmarksScreen
 import com.example.ui.screens.CustomTextPageScreen
+import com.example.ui.screens.DebugCrashLogScreen
 import com.example.ui.screens.DownloadsScreen
 import com.example.ui.screens.DuaZikrScreen
 import com.example.ui.screens.FeedbackScreen
@@ -128,11 +132,8 @@ import com.example.viewmodel.AdminViewModel
 import com.example.viewmodel.CloudSyncViewModel
 import com.example.viewmodel.CloudUiState
 import com.example.viewmodel.QuranAppViewModel
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 private enum class AppTab(
@@ -197,18 +198,40 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            var debugCrashLog by remember {
+                mutableStateOf(
+                    if (BuildConfig.DEBUG) DebugCrashHandler.readCrashLog(this@MainActivity) else null
+                )
+            }
+            val activeCrashLog = debugCrashLog
+            if (BuildConfig.DEBUG && activeCrashLog != null) {
+                AlaminQuranTheme {
+                    DebugCrashLogScreen(
+                        crashLog = activeCrashLog,
+                        onClearAndContinue = {
+                            DebugCrashHandler.clearCrashLog(this@MainActivity)
+                            debugCrashLog = null
+                        },
+                        onContinueKeepingLog = {
+                            debugCrashLog = null
+                        }
+                    )
+                }
+                return@setContent
+            }
+
+            val firebaseServices = remember { FirebaseRuntime.initializeSafely(this@MainActivity) }
             val appViewModel: QuranAppViewModel = viewModel()
             val prefs by appViewModel.preferences.collectAsStateWithLifecycle()
             val adminViewModel: AdminViewModel = viewModel(
                 factory = viewModelFactory {
                     initializer {
                         val app = checkNotNull(this[APPLICATION_KEY])
-                        val dbId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(dbId)
+                        val services = FirebaseRuntime.initializeSafely(app)
                         AdminViewModel(
-                            repository = AdminRepository(db),
-                            contentRepository = AdminContentRepository(db),
-                            releaseFeedbackRepository = ReleaseAndFeedbackRepository(db)
+                            repository = AdminRepository(services.db, services.auth),
+                            contentRepository = AdminContentRepository(services.db, services.auth),
+                            releaseFeedbackRepository = ReleaseAndFeedbackRepository(services.db, services.auth)
                         )
                     }
                 }
@@ -235,7 +258,8 @@ class MainActivity : ComponentActivity() {
                 AlaminQuranApp(
                     appViewModel = appViewModel,
                     adminViewModel = adminViewModel,
-                    effectiveBranding = effectiveBranding
+                    effectiveBranding = effectiveBranding,
+                    firebaseServices = firebaseServices
                 )
             }
         }
@@ -246,26 +270,37 @@ class MainActivity : ComponentActivity() {
 private fun AlaminQuranApp(
     appViewModel: QuranAppViewModel,
     adminViewModel: AdminViewModel,
-    effectiveBranding: AppBrandingConfig
+    effectiveBranding: AppBrandingConfig,
+    firebaseServices: FirebaseServices
 ) {
+    val auth = firebaseServices.auth
     var showSplash by remember { mutableStateOf(true) }
-    var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
+    var currentUser by remember { mutableStateOf<FirebaseUser?>(auth?.currentUser) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
-    DisposableEffect(Unit) {
-        val auth = Firebase.auth
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            currentUser = firebaseAuth.currentUser
+    val credentialManager = remember(context) {
+        try {
+            CredentialManager.create(context)
+        } catch (_: Throwable) {
+            null
         }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
     }
 
-    LaunchedEffect(Unit) {
-        if (currentUser == null) {
+    DisposableEffect(auth) {
+        if (auth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                currentUser = firebaseAuth.currentUser
+            }
+            auth.addAuthStateListener(listener)
+            onDispose { auth.removeAuthStateListener(listener) }
+        }
+    }
+
+    LaunchedEffect(auth, credentialManager) {
+        if (auth != null && credentialManager != null && currentUser == null) {
             attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
@@ -283,16 +318,18 @@ private fun AlaminQuranApp(
             )
         } else {
             val user = currentUser
-            if (user != null) {
+            if (user != null && firebaseServices.db != null) {
                 key(user.uid) {
                     val cloudViewModel: CloudSyncViewModel = viewModel(
                         key = user.uid,
                         factory = viewModelFactory {
                             initializer {
                                 val app = checkNotNull(this[APPLICATION_KEY])
-                                val dbId = app.getString(R.string.firestore_database_id)
-                                val db = FirebaseFirestore.getInstance(dbId)
-                                CloudSyncViewModel(FirestoreRepository(db), user.uid)
+                                val services = FirebaseRuntime.initializeSafely(app)
+                                CloudSyncViewModel(
+                                    FirestoreRepository(services.db, services.auth),
+                                    user.uid
+                                )
                             }
                         }
                     )
@@ -305,6 +342,7 @@ private fun AlaminQuranApp(
                         effectiveBranding = effectiveBranding,
                         currentUser = user,
                         credentialManager = credentialManager,
+                        firebaseAvailable = firebaseServices.isAvailable,
                         cloudBookmarksState = cloudBookmarksState,
                         cloudLastReadState = cloudLastReadState,
                         onCloudToggleBookmark = { surah, ayahNum, existingId, feedback ->
@@ -323,8 +361,9 @@ private fun AlaminQuranApp(
                     appViewModel = appViewModel,
                     adminViewModel = adminViewModel,
                     effectiveBranding = effectiveBranding,
-                    currentUser = null,
+                    currentUser = user,
                     credentialManager = credentialManager,
+                    firebaseAvailable = firebaseServices.isAvailable,
                     cloudBookmarksState = null,
                     cloudLastReadState = null,
                     onCloudToggleBookmark = { _, _, _, _ -> },
@@ -342,7 +381,8 @@ private fun MainAppContent(
     adminViewModel: AdminViewModel,
     effectiveBranding: AppBrandingConfig,
     currentUser: FirebaseUser?,
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
+    firebaseAvailable: Boolean,
     cloudBookmarksState: CloudUiState<List<com.example.data.model.BookmarkItem>>?,
     cloudLastReadState: CloudUiState<com.example.data.model.ReadingStateDoc?>?,
     onCloudToggleBookmark: (SurahEntity, Int, String?, (String) -> Unit) -> Unit,
@@ -678,29 +718,37 @@ private fun MainAppContent(
     }
 
     val triggerGoogleSignIn: () -> Unit = {
-        isSigningIn = true
-        onGoogleSignInClicked(
-            context = context,
-            credentialManager = credentialManager,
-            scope = scope,
-            onAuthSuccess = {
-                isSigningIn = false
-                scope.launch { snackbarHostState.showSnackbar("Google লগইন সফল হয়েছে।") }
-            },
-            onAuthError = { msg ->
-                isSigningIn = false
-                scope.launch { snackbarHostState.showSnackbar(msg) }
-            },
-            onAuthCancelled = {
-                isSigningIn = false
+        val cm = credentialManager
+        if (!firebaseAvailable || cm == null) {
+            scope.launch {
+                snackbarHostState.showSnackbar("Firebase সংযুক্ত নেই। অফলাইন মোডে পড়া চালিয়ে যেতে পারেন।")
             }
-        )
+        } else {
+            isSigningIn = true
+            onGoogleSignInClicked(
+                context = context,
+                credentialManager = cm,
+                scope = scope,
+                onAuthSuccess = {
+                    isSigningIn = false
+                    scope.launch { snackbarHostState.showSnackbar("Google লগইন সফল হয়েছে।") }
+                },
+                onAuthError = { msg ->
+                    isSigningIn = false
+                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                },
+                onAuthCancelled = {
+                    isSigningIn = false
+                }
+            )
+        }
     }
 
     val triggerSignOut: () -> Unit = {
         signOutFromGoogle(
             credentialManager = credentialManager,
             scope = scope,
+            context = context,
             onSignOutComplete = {
                 scope.launch { snackbarHostState.showSnackbar("লগআউট সফল হয়েছে। গেস্ট মোডে পড়া যাবে।") }
             }
